@@ -1,36 +1,35 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="text-xl font-semibold leading-tight text-gray-800">
-            {{ isset($triagem) ? 'Editar Triagem' : 'Realizar Triagem (Manchester)' }}
-        </h2>
+        <div class="flex items-center justify-between">
+            <h2 class="text-xl font-semibold leading-tight text-gray-800">
+                ⚕️ Nova Triagem — Protocolo Manchester
+            </h2>
+            <a href="{{ route('triagens.index') }}" class="text-sm text-gray-500 hover:text-gray-800">← Voltar</a>
+        </div>
     </x-slot>
 
-    <div class="p-6 bg-white rounded-lg shadow-xs">
+    <div class="max-w-3xl mx-auto p-6 bg-white rounded-lg border border-gray-200 shadow-sm">
 
-        <!-- Alerta de Auto-Classificação -->
-        @if (isset($urgenciaSugerida))
-            <div class="mb-6 p-4 border-l-4 border-orange-500 bg-orange-50 rounded shadow-sm">
-                <div class="flex items-center">
-                    <svg class="w-6 h-6 text-orange-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                    <div>
-                        <h4 class="font-bold text-orange-800">Sugestão do Sistema via PostgreSQL (Function:
-                            `fn_classificar_urgencia`)</h4>
-                        <p class="text-orange-700 mt-1">
-                            A classificação sugerida pelo protocolo Manchester é
-                            <strong>{{ $urgenciaSugerida }}</strong>.
-                            Você pode adotar esta classificação ou definir manualmente abaixo conforme avaliação humana.
-                        </p>
-                    </div>
+        <!-- Alerta Manchester (dinâmico via JS) -->
+        <div id="urgencia-alert" class="hidden mb-6 p-4 border-l-4 border-orange-500 bg-orange-50 rounded shadow-sm">
+            <div class="flex items-start gap-3">
+                <svg class="w-6 h-6 text-orange-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <div>
+                    <h4 class="font-bold text-orange-800 text-sm">Sugestão do Sistema — fn_classificar_urgencia
+                        (PostgreSQL)</h4>
+                    <p id="urgencia-mensagem" class="text-orange-700 text-sm mt-1"></p>
+                    <p class="text-orange-600 text-xs mt-1">Você pode confirmar ou alterar manualmente abaixo.</p>
                 </div>
             </div>
-        @endif
+        </div>
 
         @if ($errors->any())
-            <div class="mb-6 p-4 border border-red-400 bg-red-100 text-red-700 rounded-lg shadow-sm">
-                <ul class="list-disc pl-5 font-bold">
+            <div class="mb-6 p-4 border border-red-400 bg-red-100 text-red-700 rounded-lg">
+                <ul class="list-disc pl-5 text-sm font-semibold">
                     @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
                     @endforeach
@@ -38,24 +37,36 @@
             </div>
         @endif
 
-        <form action="{{ isset($triagem) ? route('triagens.update', $triagem->id_consulta) : route('triagens.store') }}"
-            method="POST">
+        <form action="{{ route('triagens.store') }}" method="POST">
             @csrf
-            @if (isset($triagem))
-                @method('PUT')
-            @endif
 
-            <!-- Campo Oculto (Consulta_ID) -->
-            <input type="hidden" name="id_consulta"
-                value="{{ isset($triagem) ? $triagem->id_consulta : request('consulta_id') }}">
+            <!-- Paciente -->
+            <div class="mb-6">
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Paciente</label>
+                <select id="cpf_paciente" name="cpf_paciente"
+                    class="w-full border-gray-300 rounded-md focus:ring-orange-500 focus:border-orange-500" required>
+                    <option value="">— Selecione o paciente —</option>
+                    @foreach ($pacientes as $paciente)
+                        <option value="{{ $paciente->cpf }}"
+                            {{ old('cpf_paciente') == $paciente->cpf ? 'selected' : '' }}>
+                            {{ $paciente->pessoa->nome ?? 'N/D' }} — {{ $paciente->cpf }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
 
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Classificação de Urgência</label>
+            <hr class="my-6 border-gray-200">
+            <h3 class="text-base font-semibold text-gray-700 mb-4">Classificação Manchester</h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-6">
+                <!-- Urgência -->
+                <div class="sm:col-span-3">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nível de Urgência</label>
                     <select name="urgencia" id="Urgencia"
-                        class="block w-full mt-1 border-gray-300 rounded-md shadow-sm font-semibold" required>
+                        class="w-full border-gray-300 rounded-md font-semibold focus:ring-orange-500" required>
+                        <option value="">— Selecione —</option>
                         @php
-                            $colors = [
+                            $cores = [
                                 'Vermelho' => 'Emergência (0 min)',
                                 'Laranja' => 'Muito Urgente (10 min)',
                                 'Amarelo' => 'Urgente (60 min)',
@@ -63,43 +74,76 @@
                                 'Azul' => 'Não Urgente (240 min)',
                             ];
                         @endphp
-                        @foreach ($colors as $cor => $desc)
-                            <option value="{{ $cor }}"
-                                class="font-bold border-l-4 
-                                    {{ $cor == 'Vermelho' ? 'border-red-600 text-red-600' : '' }}
-                                    {{ $cor == 'Laranja' ? 'border-orange-500 text-orange-600' : '' }}
-                                    {{ $cor == 'Amarelo' ? 'border-yellow-400 text-yellow-600' : '' }}
-                                    {{ $cor == 'Verde' ? 'border-green-500 text-green-600' : '' }}
-                                    {{ $cor == 'Azul' ? 'border-blue-500 text-blue-600' : '' }}
-                                "
-                                {{ old('urgencia', $triagem->urgencia ?? ($urgenciaSugerida ?? '')) == $cor ? 'selected' : '' }}>
-                                {{ $cor }} - {{ $desc }}
+                        @foreach ($cores as $cor => $desc)
+                            <option value="{{ $cor }}" {{ old('urgencia') == $cor ? 'selected' : '' }}>
+                                {{ $cor }} — {{ $desc }}
                             </option>
                         @endforeach
                     </select>
                 </div>
 
+                <!-- FC -->
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Frequência Cardíaca (bpm)</label>
-                    <input type="number" name="frequencia_cardiaca"
-                        class="w-full mt-1 border-gray-300 rounded focus:border-blue-500"
-                        value="{{ old('frequencia_cardiaca', $triagem->frequencia_cardiaca ?? '') }}">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Freq. Cardíaca (bpm)</label>
+                    <input type="number" name="frequencia_cardiaca" min="0" max="300"
+                        value="{{ old('frequencia_cardiaca') }}" placeholder="Ex: 78"
+                        class="w-full border-gray-300 rounded-md focus:ring-orange-500">
                 </div>
 
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Pressão Arterial (ex: 120/80)</label>
-                    <input type="text" name="pressao_arterial"
-                        class="w-full mt-1 border-gray-300 rounded focus:border-blue-500"
-                        value="{{ old('pressao_arterial', $triagem->pressao_arterial ?? '') }}">
+                <!-- PA -->
+                <div class="sm:col-span-2">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Pressão Arterial</label>
+                    <input type="text" name="pressao_arterial" value="{{ old('pressao_arterial') }}"
+                        placeholder="Ex: 120/80" class="w-full border-gray-300 rounded-md focus:ring-orange-500">
                 </div>
             </div>
 
-            <div class="flex justify-end mt-6">
-                <a href="{{ route('consultas.index') }}"
-                    class="px-4 py-2 mr-4 text-gray-700 border rounded hover:bg-gray-50">Cancelar</a>
-                <button type="submit" class="px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700">Concluir
-                    Triagem</button>
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-700 mb-6">
+                💡 Após salvar, o sistema registrará automaticamente a consulta como <strong>"Aguardando avaliação
+                    médica"</strong>.
+                O médico completará o atendimento depois.
+            </div>
+
+            <div class="flex justify-end gap-3">
+                <a href="{{ route('triagens.index') }}"
+                    class="px-4 py-2 text-gray-700 border rounded-lg hover:bg-gray-50">Cancelar</a>
+                <button type="submit"
+                    class="px-6 py-2 bg-orange-500 text-white font-bold rounded-lg hover:bg-orange-600 shadow border-b-4 border-orange-700 active:border-b-0 active:mt-px">
+                    Registrar Triagem
+                </button>
             </div>
         </form>
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const select = document.getElementById('cpf_paciente');
+            const urgenciaSelect = document.getElementById('Urgencia');
+            const alertBox = document.getElementById('urgencia-alert');
+            const mensagemEl = document.getElementById('urgencia-mensagem');
+
+            select.addEventListener('change', async function() {
+                const cpf = this.value;
+                alertBox.classList.add('hidden');
+
+                if (!cpf) return;
+
+                try {
+                    const res = await fetch(`/api/pacientes/${encodeURIComponent(cpf)}/urgencia`);
+                    const data = await res.json();
+
+                    if (data.urgencia) {
+                        urgenciaSelect.value = data.urgencia;
+                        mensagemEl.textContent = data.mensagem || `Urgência sugerida: ${data.urgencia}`;
+                        alertBox.classList.remove('hidden');
+                    }
+                } catch (e) {
+                    console.error('Erro ao buscar urgência:', e);
+                }
+            });
+
+            // Dispara se já há valor selecionado (ex: old())
+            if (select.value) select.dispatchEvent(new Event('change'));
+        });
+    </script>
 </x-app-layout>

@@ -31,6 +31,7 @@ Route::resource('medicos', MedicoController::class);
 Route::resource('enfermeiros', EnfermeiroController::class);
 Route::resource('consultas', ConsultaController::class);
 Route::resource('triagens', TriagemController::class);
+Route::get('/api/pacientes/{cpf}/urgencia', [TriagemController::class, 'sugestaoUrgencia'])->name('api.pacientes.urgencia');
 Route::get('internacoes/logs', [InternacaoController::class, 'logs'])->name('internacoes.logs');
 Route::resource('internacoes', InternacaoController::class)->parameters(['internacoes' => 'internacao']);
 Route::resource('medicamentos', MedicamentoController::class);

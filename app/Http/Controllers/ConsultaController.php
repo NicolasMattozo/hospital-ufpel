@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Consulta;
+use App\Models\Triagem;
 use App\Models\Paciente;
 use App\Models\Medicamento;
 use Illuminate\Http\Request;
@@ -36,23 +37,23 @@ class ConsultaController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'data' => 'required|date',
-            'hora' => 'required|date_format:H:i',
-            'motivo' => 'required|string|max:255',
-            'cpf_paciente' => 'required|exists:paciente,cpf',
-            'medicamentos' => 'nullable|array',
-            'medicamentos.*.id_medicamento' => 'exists:medicamento,id_medicamento',
-            'medicamentos.*.quantidade' => 'nullable|integer',
-            'medicamentos.*.frequencia' => 'nullable|string',
+            'data'                           => 'required|date',
+            'hora'                           => 'required|date_format:H:i',
+            'motivo'                         => 'required|string|max:500',
+            'cpf_paciente'                   => 'required|exists:paciente,cpf',
+            'medicamentos'                   => 'nullable|array',
+            'medicamentos.*.id_medicamento'  => 'exists:medicamento,id_medicamento',
+            'medicamentos.*.quantidade'      => 'nullable|integer',
+            'medicamentos.*.frequencia'      => 'nullable|string',
             'medicamentos.*.duracao_tratamento' => 'nullable|string',
         ]);
 
         DB::transaction(function () use ($validated) {
             $consulta = Consulta::create([
-                'data' => $validated['data'],
-                'hora' => $validated['hora'],
-                'motivo' => $validated['motivo'],
-                'cpf_paciente' => $validated['cpf_paciente']
+                'data'         => $validated['data'],
+                'hora'         => $validated['hora'],
+                'motivo'       => $validated['motivo'],
+                'cpf_paciente' => $validated['cpf_paciente'],
             ]);
 
             if (!empty($validated['medicamentos'])) {
@@ -60,9 +61,9 @@ class ConsultaController extends Controller
                 foreach ($validated['medicamentos'] as $med) {
                     if (!empty($med['id_medicamento'])) {
                         $receitaData[$med['id_medicamento']] = [
-                            'quantidade' => $med['quantidade'] ?? null,
-                            'frequencia' => $med['frequencia'] ?? null,
-                            'duracao_tratamento' => $med['duracao_tratamento'] ?? null,
+                            'quantidade'          => $med['quantidade'] ?? null,
+                            'frequencia'          => $med['frequencia'] ?? null,
+                            'duracao_tratamento'  => $med['duracao_tratamento'] ?? null,
                         ];
                     }
                 }
@@ -81,7 +82,7 @@ class ConsultaController extends Controller
 
     public function edit($id)
     {
-        $consulta = Consulta::with('receitas')->findOrFail($id);
+        $consulta = Consulta::with(['receitas', 'triagem'])->findOrFail($id);
         $pacientes = Paciente::with('pessoa')->get();
         $medicamentos = Medicamento::orderBy('principio_ativo')->get();
         return view('consultas.edit', compact('consulta', 'pacientes', 'medicamentos'));
@@ -89,36 +90,38 @@ class ConsultaController extends Controller
 
     public function update(Request $request, $id)
     {
-        $consulta = Consulta::findOrFail($id);
+        $consulta = Consulta::with('triagem')->findOrFail($id);
 
         $validated = $request->validate([
-            'data' => 'required|date',
-            'hora' => 'required|date_format:H:i',
-            'motivo' => 'required|string|max:255',
-            'cpf_paciente' => 'required|exists:paciente,cpf',
-            'medicamentos' => 'nullable|array',
-            'medicamentos.*.id_medicamento' => 'exists:medicamento,id_medicamento',
-            'medicamentos.*.quantidade' => 'nullable|integer',
-            'medicamentos.*.frequencia' => 'nullable|string',
+            'data'                           => 'required|date',
+            'hora'                           => 'required|date_format:H:i',
+            'motivo'                         => 'required|string|max:500',
+            'cpf_paciente'                   => 'required|exists:paciente,cpf',
+            'medicamentos'                   => 'nullable|array',
+            'medicamentos.*.id_medicamento'  => 'exists:medicamento,id_medicamento',
+            'medicamentos.*.quantidade'      => 'nullable|integer',
+            'medicamentos.*.frequencia'      => 'nullable|string',
             'medicamentos.*.duracao_tratamento' => 'nullable|string',
         ]);
 
         DB::transaction(function () use ($validated, $consulta) {
             $consulta->update([
-                'data' => $validated['data'],
-                'hora' => $validated['hora'],
-                'motivo' => $validated['motivo'],
-                'cpf_paciente' => $validated['cpf_paciente']
+                'data'         => $validated['data'],
+                'hora'         => $validated['hora'],
+                'motivo'       => $validated['motivo'],
+                'cpf_paciente' => $validated['cpf_paciente'],
             ]);
+
+            // Triagem é responsabilidade do enfermeiro — não alterada aqui.
 
             $receitaData = [];
             if (!empty($validated['medicamentos'])) {
                 foreach ($validated['medicamentos'] as $med) {
-                     if (!empty($med['id_medicamento'])) {
+                    if (!empty($med['id_medicamento'])) {
                         $receitaData[$med['id_medicamento']] = [
-                            'quantidade' => $med['quantidade'] ?? null,
-                            'frequencia' => $med['frequencia'] ?? null,
-                            'duracao_tratamento' => $med['duracao_tratamento'] ?? null,
+                            'quantidade'          => $med['quantidade'] ?? null,
+                            'frequencia'          => $med['frequencia'] ?? null,
+                            'duracao_tratamento'  => $med['duracao_tratamento'] ?? null,
                         ];
                     }
                 }

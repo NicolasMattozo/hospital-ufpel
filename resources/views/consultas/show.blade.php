@@ -118,21 +118,17 @@
                     </div>
 
                     <div class="flex justify-between">
-                        <a href="{{ route('triagens.edit', $consulta->triagem->id_consulta) }}"
-                            class="text-sm text-blue-600 hover:underline">Alterar Triagem</a>
-                        <form action="{{ route('triagens.destroy', $consulta->triagem->id_consulta) }}" method="POST">
-                            @csrf @method('DELETE')
-                            <button type="submit"
-                                class="text-sm text-red-600 hover:underline cursor-pointer">Apagar</button>
-                        </form>
+                        <a href="{{ route('consultas.edit', $consulta->id_consulta) }}"
+                            class="text-sm text-blue-600 hover:underline cursor-pointer font-medium">Alterar Triagem
+                            (via Edição de Consulta)</a>
                     </div>
                 @else
                     <div class="text-center p-4 bg-gray-100 rounded-lg border border-gray-200 mb-4">
                         <span class="block text-gray-500 p-2">Paciente Não Triado</span>
                     </div>
-                    <a href="{{ route('triagens.create', ['consulta_id' => $consulta->id_consulta]) }}"
+                    <a href="{{ route('consultas.edit', $consulta->id_consulta) }}"
                         class="block w-full text-center px-4 py-2 bg-orange-500 text-white font-semibold rounded hover:bg-orange-600">
-                        Realizar Triagem
+                        Realizar Triagem (via Edição)
                     </a>
                 @endif
             </div>
